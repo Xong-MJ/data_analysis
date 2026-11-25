@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>월별 매출</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <h3>월별 매출</h3>
+  <div style="width: 800px"><canvas id="chart"></canvas></div>
+  <script>
+    async function draw() {
+      const d = await (await fetch("/api/sales/monthly")).json();
+      new Chart(document.getElementById("chart"), {
+        type: "line",                                        // bar 를 line 으로. 나머지는 같음
+        data: {
+          labels: d.labels,
+          datasets: [{ label: "월 매출 (원)", data: d.values, tension: 0.2 }]
+        },
+        options: { scales: { y: { beginAtZero: true } } }     // 세로축을 0 부터
+      });
+    }
+    draw();
+  </script>
+</body>
+</html>

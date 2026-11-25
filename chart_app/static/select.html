@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>카테고리를 고르면 월별 매출이 바뀜</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <h3>월별 매출</h3>
+  <select id="category">
+    <option value="">전체</option>
+  </select>
+  <div style="width: 800px"><canvas id="chart"></canvas></div>
+  <script>
+    let chart;
+
+    async function draw(category) {
+      const url = "/api/sales/monthly" + (category ? "?category=" + category : "");
+      const d = await (await fetch(url)).json();
+      if (!chart) {
+        chart = new Chart(document.getElementById("chart"), {
+          type: "line",
+          data: { labels: d.labels, datasets: [{ label: "월 매출 (원)", data: d.values }] },
+          options: { scales: { y: { beginAtZero: true } } }
+        });
+      } else {
+        chart.data.labels = d.labels;
+        chart.data.datasets[0].data = d.values;
+        chart.data.datasets[0].label = (category || "전체") + " 월 매출 (원)";
+        chart.update();
+      }
+    }
+
+    async function fillSelect() {                            // 카테고리 목록도 API 에서
+      const d = await (await fetch("/api/sales/by/category")).json();
+      const sel = document.getElementById("category");
+      for (const name of d.labels) {
+        const op = document.createElement("option");
+        op.value = name; op.textContent = name;
+        sel.appendChild(op);
+      }
+      sel.onchange = () => draw(sel.value);                  // 고를 때마다 다시 fetch
+    }
+
+    fillSelect();
+    draw();
+  </script>
+</body>
+</html>

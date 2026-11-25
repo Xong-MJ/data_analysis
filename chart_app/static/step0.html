@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>단계 0 : 숫자 다섯을 막대로</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <canvas id="chart" style="max-width: 500px"></canvas>
+  <script>
+    new Chart(document.getElementById("chart"), {
+      type: "bar",
+      data: {
+        labels: ["광주", "대구", "부산", "서울", "인천"],
+        datasets: [{ label: "매출 (억)", data: [26, 27, 26, 23, 21] }]
+      }
+    });
+  </script>
+</body>
+</html>

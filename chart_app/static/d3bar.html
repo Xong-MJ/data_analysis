@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>지역별 매출 (D3)</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+</head>
+<body>
+  <h3>지역별 매출 (D3)</h3>
+  <svg id="chart"></svg>
+  <script>
+    async function draw() {
+      const d = await (await fetch("/api/sales/by/region")).json();
+      const data = d.labels.map((name, i) => ({ region: name, total: d.values[i] }));
+
+      const W = 600, H = 300, m = { top: 20, right: 20, bottom: 30, left: 70 };
+      const x = d3.scaleBand()                               // 글자 → 가로 위치
+        .domain(data.map(r => r.region)).range([m.left, W - m.right]).padding(0.2);
+      const y = d3.scaleLinear()                             // 숫자 → 세로 위치 (위가 0)
+        .domain([0, d3.max(data, r => r.total)]).nice().range([H - m.bottom, m.top]);
+
+      const svg = d3.select("#chart").attr("width", W).attr("height", H);
+      svg.selectAll("rect")                                  // 데이터 한 줄 = rect 하나
+        .data(data)
+        .join("rect")
+          .attr("x", r => x(r.region))
+          .attr("y", r => y(r.total))
+          .attr("width", x.bandwidth())
+          .attr("height", r => y(0) - y(r.total))
+          .attr("fill", "steelblue");
+      svg.append("g").attr("transform", `translate(0,${H - m.bottom})`)
+        .call(d3.axisBottom(x));                             // 가로축
+      svg.append("g").attr("transform", `translate(${m.left},0)`)
+        .call(d3.axisLeft(y).ticks(5).tickFormat(v => (v / 1e8).toFixed(0) + "억"));
+    }
+    draw();
+  </script>
+</body>
+</html>

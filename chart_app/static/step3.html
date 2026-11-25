@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>단계 3 : 숫자를 서버에서</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <canvas id="chart" style="max-width: 500px"></canvas>
+  <script>
+    async function draw() {
+      const r = await fetch("/api/sales/by/region");      // 손으로 적는 대신 서버에
+      const d = await r.json();                            // {labels: [...], values: [...]}
+      new Chart(document.getElementById("chart"), {
+        type: "bar",
+        data: {
+          labels: d.labels,                                // 글자 다섯 ← 서버
+          datasets: [{ label: "매출 (원)", data: d.values }] // 숫자 다섯 ← 서버
+        }
+      });
+    }
+    draw();
+  </script>
+</body>
+</html>

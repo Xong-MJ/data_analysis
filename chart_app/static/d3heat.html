@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>지역 × 카테고리 heatmap (D3)</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+</head>
+<body>
+  <h2>지역 × 카테고리 매출 heatmap (D3)</h2>
+  <svg id="chart"></svg>
+  <script>
+    async function draw() {
+      const p = await (await fetch("/api/sales/pivot")).json();   // {rows, cols, values}
+      const cells = [];                                   // 칸 하나 = {row, col, v}
+      p.rows.forEach((row, i) => p.cols.forEach((col, j) =>
+        cells.push({ row, col, v: p.values[i][j] })));
+
+      const W = 620, H = 340, m = { top: 30, right: 20, bottom: 20, left: 70 };
+      const x = d3.scaleBand().domain(p.cols).range([m.left, W - m.right]).padding(0.05);
+      const y = d3.scaleBand().domain(p.rows).range([m.top, H - m.bottom]).padding(0.05);
+      const color = d3.scaleSequential(d3.interpolateBlues)        // 숫자 → 색
+        .domain([0, d3.max(cells, c => c.v)]);
+
+      const svg = d3.select("#chart").attr("width", W).attr("height", H);
+      svg.selectAll("rect").data(cells).join("rect")
+        .attr("x", c => x(c.col)).attr("y", c => y(c.row))
+        .attr("width", x.bandwidth()).attr("height", y.bandwidth())
+        .attr("fill", c => color(c.v))
+        .append("title").text(c => `${c.row} ${c.col} : ${(c.v / 1e8).toFixed(1)}억`);
+      svg.selectAll("text.v").data(cells).join("text").attr("class", "v")
+        .attr("x", c => x(c.col) + x.bandwidth() / 2).attr("y", c => y(c.row) + y.bandwidth() / 2 + 5)
+        .attr("text-anchor", "middle").attr("font-size", 13)
+        .attr("fill", c => c.v > color.domain()[1] * 0.6 ? "white" : "black")
+        .text(c => (c.v / 1e8).toFixed(1) + "억");
+      svg.append("g").attr("transform", `translate(0,${m.top})`).call(d3.axisTop(x));
+      svg.append("g").attr("transform", `translate(${m.left},0)`).call(d3.axisLeft(y));
+    }
+    draw();
+  </script>
+</body>
+</html>
