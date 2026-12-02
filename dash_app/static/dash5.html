@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>판매 현황</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-light">
+  <nav class="navbar navbar-expand-md navbar-dark bg-dark">     <!-- 위쪽 메뉴 줄 -->
+    <div class="container">
+      <a class="navbar-brand" href="#">판매 현황</a>
+      <ul class="navbar-nav">
+        <li class="nav-item"><a class="nav-link" href="/api/docs">API 문서</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#help">도움말</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container py-3">
+    <form class="row g-2 align-items-end mb-3" id="filter">  <!-- 필터 : 날짜 2개 + 지역 1개 + 적용 버튼 -->
+      <div class="col-auto"><label class="form-label small">시작일</label>
+        <input type="date" class="form-control" name="from"></div>
+      <div class="col-auto"><label class="form-label small">끝일</label>
+        <input type="date" class="form-control" name="to"></div>
+      <div class="col-auto"><label class="form-label small">지역</label>
+        <select class="form-select" name="region"><option value="">전체</option></select></div>
+      <div class="col-auto"><button class="btn btn-primary" type="submit">적용</button></div>
+    </form>
+    <div class="row g-3 mb-3">                       <!-- 숫자 카드 4개. 한 줄에 4개이므로 col-md-3 (3 × 4 = 12) -->
+      <div class="col-md-3"><div class="card text-center"><div class="card-body">
+        <div class="text-secondary small">총매출</div><div class="fs-4 fw-bold" id="total">-</div>
+      </div></div></div>
+      <div class="col-md-3"><div class="card text-center"><div class="card-body">
+        <div class="text-secondary small">주문 건수</div><div class="fs-4 fw-bold" id="count">-</div>
+      </div></div></div>
+      <div class="col-md-3"><div class="card text-center"><div class="card-body">
+        <div class="text-secondary small">반품 비율</div><div class="fs-4 fw-bold" id="return_rate">-</div>
+      </div></div></div>
+      <div class="col-md-3"><div class="card text-center"><div class="card-body">
+        <div class="text-secondary small">평균 만족도</div><div class="fs-4 fw-bold" id="satisfaction">-</div>
+      </div></div></div>
+    </div>
+    <div id="loading" class="d-none mb-3">             <!-- 불러오는 중 : fetch 가 끝날 때까지 -->
+      <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+      <span class="small text-secondary">데이터를 불러오는 중</span>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" role="tablist">      <!-- 탭 머리 -->
+      <li class="nav-item">
+        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-chart" type="button">그래프</button></li>
+      <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-table" type="button">최근 주문</button></li>
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="tab-chart">
+    <div class="row g-3">                              <!-- 그래프 카드 4개 (2 × 2) -->
+      <div class="col-md-6">
+        <div class="card"><div class="card-body">
+          <h6 class="card-title">월별 매출</h6>
+          <div style="height: 220px"><canvas id="monthly"></canvas></div>
+        </div></div>
+      </div>
+      <div class="col-md-6">
+        <div class="card"><div class="card-body">
+          <h6 class="card-title">지역별 매출</h6>
+          <div style="height: 220px"><canvas id="region"></canvas></div>
+        </div></div>
+      </div>
+      <div class="col-md-6">
+        <div class="card"><div class="card-body">
+          <h6 class="card-title">카테고리별 매출</h6>
+          <div style="height: 220px"><canvas id="category"></canvas></div>
+        </div></div>
+      </div>
+      <div class="col-md-6">
+        <div class="card"><div class="card-body">
+          <h6 class="card-title">만족도별 반품 비율 (%)</h6>
+          <div style="height: 220px"><canvas id="returns"></canvas></div>
+        </div></div>
+      </div>
+    </div>
+      </div>
+      <div class="tab-pane fade" id="tab-table">
+        <table class="table table-sm table-hover bg-white">
+          <thead class="table-light"><tr>
+            <th>주문일</th><th>지역</th><th>카테고리</th><th class="text-end">수량</th>
+            <th class="text-end">총액 (원)</th><th>만족도</th><th>상태</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>                    <!-- 줄은 JS 가 채움 -->
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="help">                   <!-- 도움말 창 : 평소에는 숨어 있음 -->
+    <div class="modal-dialog"><div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">이 화면 보는 법</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <p>시작일 · 끝일 · 지역을 고르고 <b>적용</b>을 누르면 숫자 카드, 그래프 4개, 최근 주문 표가 모두 그 조건으로 바뀝니다.</p>
+        <p class="mb-0">반품 비율 = 반품 주문 수 ÷ 전체 주문 수 × 100.</p>
+      </div>
+      <div class="modal-footer"><button class="btn btn-primary" data-bs-dismiss="modal">닫기</button></div>
+    </div></div>
+  </div>
+
+  <script>
+    const charts = {};                                 // 만든 그래프 객체를 id 별로 보관
+    const SPEC = [                                     // 그래프 4개의 정의 : [canvas id, 종류, API 주소, 범례 글자]
+      ["monthly",  "line",     "/api/sales/monthly",     "월 매출 (원)"],
+      ["region",   "bar",      "/api/sales/by/region",   "매출 (원)"],
+      ["category", "doughnut", "/api/sales/by/category", "매출 (원)"],
+      ["returns",  "bar",      "/api/sales/return_rate", "반품 비율 (%)"],
+    ];
+
+    function qs(extra = {}) {                          // 필터 값 → "?from=...&to=...&region=..."
+      const f = new FormData(document.getElementById("filter"));   // form 의 입력값 전부
+      const p = new URLSearchParams();                 // 주소 뒤에 붙일 글자를 만드는 도구
+      for (const [k, v] of f) if (v) p.append(k, v);   // 비어 있는 칸은 뺌
+      for (const [k, v] of Object.entries(extra)) p.append(k, v);  // 추가로 붙일 것 (예 : n=10)
+      const s = p.toString();
+      return s ? "?" + s : "";                         // 아무것도 없으면 빈 글자
+    }
+
+    async function drawChart(id, type, url, label) {   // 처음이면 만들고, 이미 있으면 값만 바꿈 (8장 click.html)
+      const d = await (await fetch(url + qs())).json();
+      if (!charts[id]) {
+        charts[id] = new Chart(document.getElementById(id), {
+          type: type,
+          data: { labels: d.labels, datasets: [{ label: label, data: d.values }] },
+          options: { maintainAspectRatio: false, plugins: { legend: { display: type === "doughnut" } } }
+        });
+      } else {
+        charts[id].data.labels = d.labels;
+        charts[id].data.datasets[0].data = d.values;
+        charts[id].update();
+      }
+    }
+
+    async function showSummary() {
+      const s = await (await fetch("/api/sales/summary" + qs())).json();
+      document.getElementById("total").textContent = (s.total / 1e8).toFixed(1) + " 억 원";
+      document.getElementById("count").textContent = s.count + " 건";
+      document.getElementById("return_rate").textContent = s.return_rate + " %";
+      document.getElementById("satisfaction").textContent = s.satisfaction + " / 5";
+    }
+
+    const COLOR = { "반품": "danger", "배송완료": "success", "배송중": "warning", "주문완료": "secondary" };
+    async function fillTable() {                       // 최근 주문 표 : 받은 줄 목록을 <tr> 로
+      const rows = await (await fetch("/api/sales/recent" + qs({ n: 10 }))).json();   // 필터 + n=10
+      document.getElementById("rows").innerHTML = rows.map(r => `
+        <tr><td>${r.order_date}</td><td>${r.region}</td><td>${r.category}</td>
+          <td class="text-end">${r.quantity}</td>
+          <td class="text-end">${r.total_sales.toLocaleString()}</td>
+          <td>${"★".repeat(r.satisfaction)}</td>
+          <td><span class="badge text-bg-${COLOR[r.status]}">${r.status}</span></td></tr>`).join("");
+    }
+
+    async function drawAll() {                         // 숫자 카드 + 그래프 4개 + 표를 같은 필터로
+      const loading = document.getElementById("loading");
+      loading.classList.remove("d-none");              // 불러오는 중 표시
+      await Promise.all([showSummary(), fillTable(),
+        ...SPEC.map(([id, type, url, label]) => drawChart(id, type, url, label))]);
+      loading.classList.add("d-none");                 // 다 끝나면 숨김
+    }
+
+    async function fillRegions() {                     // 지역 <select> 의 목록을 API 에서 받아 채움
+      const d = await (await fetch("/api/sales/by/region")).json();
+      const sel = document.querySelector("select[name=region]");
+      for (const name of d.labels) sel.add(new Option(name, name));
+    }
+
+    document.getElementById("filter").onsubmit = (e) => {   // 적용 버튼을 누르면
+      e.preventDefault();                              // form 의 기본 동작 (페이지 새로 고침) 을 막음
+      drawAll();
+    };
+
+    fillRegions();
+    drawAll();
+  </script>
+  <!-- 탭 · 모달은 Bootstrap 의 JS 파일이 필요 -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
